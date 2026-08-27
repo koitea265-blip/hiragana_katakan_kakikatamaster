@@ -1,0 +1,846 @@
+/* アプリじゅうで使う書体はこの 1 つの変数にまとめる（唯一の定義場所） */
+:root {
+  --kkm-font-kyokasho:
+    'UD デジタル 教科書体 N-R', 'UDデジタル教科書体N-R', 'UD Digi Kyokasho N-R',
+    'UD デジタル 教科書体 NK-R', 'UDデジタル教科書体NK-R', 'UD Digi Kyokasho NK-R',
+    'UD デジタル 教科書体 NP-R', 'UDデジタル教科書体NP-R', 'UD Digi Kyokasho NP-R',
+    'YuKyokasho Yoko', 'YuKyokasho', '游教科書体',
+    'Klee One',
+    'Hiragino Maru Gothic ProN', 'Yu Gothic', sans-serif;
+}
+/* 配色の CSS 変数（Tailwind の外＝キャンバス描画や擬似要素で使う分）。
+   値は tailwind.config の shu / sumi / washi と そろえておくこと。 */
+:root {
+  --kkm-shu:        #b34328;   /* 朱色（テーマカラー） */
+  --kkm-shu-light:  #d97e65;
+  --kkm-shu-pale:   #f4cec2;
+  --kkm-sumi:       #2e2a25;   /* 墨（本文・じぶんで書く線） */
+  --kkm-sumi-soft:  #7a7267;
+  --kkm-paper:      #faf7f0;   /* 生成りの紙 */
+  --kkm-rule:       #ded8cd;   /* 罫線 */
+  --kkm-guide:      #e5ded0;   /* うすく刷ったお手本の文字 */
+}
+html, body, #root {
+  height: 100%;
+  margin: 0;
+  background-color: var(--kkm-paper);
+  font-family: var(--kkm-font-kyokasho);
+  font-weight: 600;
+  color: var(--kkm-sumi);
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+}
+/* 端末の文字サイズ設定で レイアウトが 崩れないようにする（拡大は 妨げない） */
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+/* ダブルタップ拡大の 300ms 遅延を 消す。
+   拡大そのものは viewport で 禁止していないので、ピンチでは ひろがる。 */
+body { touch-action: manipulation; }
+/* 引っぱり更新の 暴発を 防ぐ（練習中に 画面が 上へ 逃げると 書けなくなる） */
+body, .kkm-scroll-area { overscroll-behavior: contain; }
+
+/* よみこみ中の 表示（js/app.js を 読んでいる あいだ だけ 見える） */
+.kkm-loading {
+  height: 100dvh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #93331e;                /* 生成りの紙（#faf7f0）の上で 6.1:1 */
+  font-weight: 600;
+  font-size: 1.125rem;
+  letter-spacing: .08em;
+}
+@supports not (height: 100dvh) {
+  .kkm-loading { height: 100vh; }
+}
+
+/* タップ領域 44px。
+   ボタン自体を 大きくして 満たそうとすると、詰めて 組んである
+   ツールバーで 折り返しが 起き 別の 破綻を 生む。
+   **見た目は そのままに、当たり判定だけ** 疑似要素で ひろげる。 */
+/* :where() で 書くのは わざと。詳細度が 0 に なるので、すでに
+   Tailwind の .absolute / .fixed が 付いている ボタン（閉じるボタンなど）の
+   位置指定を こちらが 上書きして こわしてしまうことが ない。
+   もともと 位置指定が ある要素は それが 基準に なるので、これで 正しく 効く。 */
+:where(.tap-44) { position: relative; }
+.tap-44::after {
+  content: "";
+  position: absolute;
+  top: 50%; left: 50%;
+  transform: translate(-50%, -50%);
+  width: 100%; height: 100%;
+  min-width: 44px; min-height: 44px;
+}
+/* チェックボックス・ラジオには この手が つかえない（input は 疑似要素を
+   持てない）。かこみの <label> 側で 高さを 確保する。 */
+label.tap-44 { display: inline-flex; align-items: center; min-height: 44px; }
+
+/* アプリの ボタンは すべて .kkm-btn を 付けてある。
+   1つずつ .tap-44 を 足して 回ると かならず 付け忘れが 出る
+   （実際、ふりがなの色でも「送信ボタンだけ 漏れていた」例がある）ので、
+   まとめて 当たり判定を ひろげる。
+   ::after は 朱色の波紋（.kkm-ripple）が 使っているので ::before を つかう。
+   見た目は 何も 変わらない。指の 当たる 範囲だけが ひろがる。 */
+:where(.kkm-btn) { position: relative; }
+.kkm-btn::before {
+  content: "";
+  position: absolute;
+  top: 50%; left: 50%;
+  transform: translate(-50%, -50%);
+  width: 100%; height: 100%;
+  min-width: 44px; min-height: 44px;
+  pointer-events: auto;
+}
+
+/* スライダー（かきじゅんアニメの はやさ）。
+   つまみの ある 帯そのものは 8px しか なく 指では つかめない。
+   帯の 見た目は 8px の ままに、input の 高さだけを 44px に ひろげる。 */
+input[type="range"] {
+  height: 44px;
+  background: transparent;
+  -webkit-appearance: none;
+  appearance: none;
+  accent-color: var(--kkm-shu);
+  touch-action: manipulation;
+}
+input[type="range"]::-webkit-slider-runnable-track {
+  height: 8px;
+  border-radius: 9999px;
+  background: var(--kkm-rule);
+}
+input[type="range"]::-moz-range-track {
+  height: 8px;
+  border-radius: 9999px;
+  background: var(--kkm-rule);
+}
+input[type="range"]::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 24px; height: 24px;
+  margin-top: -8px;               /* 8px の帯の 中央に そろえる */
+  border-radius: 9999px;
+  background: var(--kkm-shu);
+  border: 2px solid #fff;
+  box-shadow: 0 1px 3px rgba(46, 42, 37, .3);
+}
+input[type="range"]::-moz-range-thumb {
+  width: 24px; height: 24px;
+  border: 2px solid #fff;
+  border-radius: 9999px;
+  background: var(--kkm-shu);
+}
+
+/* ハイコントラストモード（forced-colors）。
+   背景色が すべて OS の色に 置きかえられるため、色だけで
+   「押せる」ことを 伝えている ボタンが 平らな板に 見えてしまう。
+   わくを 足して、押せることが 形で わかるようにする。 */
+@media (forced-colors: active) {
+  button, [role="button"], .kkm-btn {
+    border: 2px solid ButtonText;
+    forced-color-adjust: none;
+  }
+  :focus-visible { outline: 3px solid Highlight; }
+}
+/* ふりがな（<Furi> が 出す <ruby>）。
+   ⚠️ 色は ぜったいに 決めうちしない。朱色の ボタンの上に のった ときに
+      読めなくなる。親の 色を そのまま つぐこと（検査 RT_COLOR で 見張っている）。 */
+ruby { ruby-position: over; }
+rt {
+  color: inherit;
+  font-size: 0.55em;
+  font-weight: 600;
+  letter-spacing: 0;
+  /* ふりがなの ぶんだけ 行が せり上がって レイアウトが はねないように、
+     行の たかさは 本文がわで きめる。 */
+  line-height: 1.1;
+  user-select: none;
+}
+
+/* 「学習する文字そのもの」を出すところ（もじ表・ことば・お手本など）。
+   UD デジタル教科書体は太さが 1 種類しかないため、font-black などで
+   太字を指定するとブラウザが線を太らせる合成ボールドになり、
+   とめ・はね・はらいの形がくずれてしまう。ここでは合成を止めて、
+   書体そのままの字形を見せる。
+   ※ Tailwind CDN が後から注入する .font-black に勝つよう !important。 */
+.kkm-glyph {
+  font-family: var(--kkm-font-kyokasho) !important;
+  font-weight: 400 !important;
+  font-synthesis: none;
+  -webkit-font-synthesis: none;
+}
+/* =====================================================================
+   こども スケール ── 1ねんせいの 目と 指に あわせた 大きさ【ここが 原本】
+
+   ねらい
+   -----------------------------------------------------------------
+   もとの 画面は 大人の アプリと おなじ 目もりで 組んであった。
+   10px・11px の そえ書きが あちこちに あり、ボタンも 40px 前後。
+   1年生は
+     ・まだ 小さい字を 追う 目の 力が そだっていない
+     ・指が ふとく、ねらった ところを 押せない
+   ため、これでは「今なにを するのか」が 読みとれない。
+
+   そこで **文字の 最小サイズを 1か所で 底上げする**。
+   JSX の 一つ一つを 書きかえて 回ると かならず 付け忘れが 出るので、
+   Tailwind の 文字サイズ ユーティリティ そのものを ここで 定義しなおす。
+
+     もと          →  こども スケール
+     9〜11px       →  14px
+     text-xs 12px  →  15px
+     text-sm 14px  →  17px
+     text-base 16px→  19px
+     text-lg 18px  →  22px
+     text-xl 20px  →  26px
+
+   md: の ついた ものも おなじ 表で 上書きする（下の @media）。
+   そろえておかないと ひろい画面で かえって 小さくなる。
+
+   ⚠️ 画面の 高さが 足りない 端末むけの 圧縮（このファイルの 下のほう）は
+      !important で 書いてあるので、そちらが かならず 勝つ。安全網は そのまま。
+   ===================================================================== */
+.kkm-app-root .text-\[9px\],
+.kkm-app-root .text-\[10px\],
+.kkm-app-root .text-\[11px\] { font-size: 0.875rem;  line-height: 1.4; }   /* 14px */
+.kkm-app-root .text-xs       { font-size: 0.9375rem; line-height: 1.45; }  /* 15px */
+.kkm-app-root .text-sm       { font-size: 1.0625rem; line-height: 1.5; }   /* 17px */
+.kkm-app-root .text-base     { font-size: 1.1875rem; line-height: 1.55; }  /* 19px */
+.kkm-app-root .text-lg       { font-size: 1.375rem;  line-height: 1.45; }  /* 22px */
+.kkm-app-root .text-xl       { font-size: 1.625rem;  line-height: 1.4; }   /* 26px */
+.kkm-app-root .text-2xl      { font-size: 1.875rem;  line-height: 1.3; }   /* 30px */
+@media (min-width: 768px) {
+  .kkm-app-root .md\:text-\[9px\],
+  .kkm-app-root .md\:text-\[10px\],
+  .kkm-app-root .md\:text-\[11px\] { font-size: 0.875rem;  line-height: 1.4; }
+  .kkm-app-root .md\:text-xs       { font-size: 0.9375rem; line-height: 1.45; }
+  .kkm-app-root .md\:text-sm       { font-size: 1.0625rem; line-height: 1.5; }
+  .kkm-app-root .md\:text-base     { font-size: 1.1875rem; line-height: 1.55; }
+  .kkm-app-root .md\:text-lg       { font-size: 1.375rem;  line-height: 1.45; }
+  .kkm-app-root .md\:text-xl       { font-size: 1.625rem;  line-height: 1.4; }
+  .kkm-app-root .md\:text-2xl      { font-size: 1.875rem;  line-height: 1.3; }
+}
+
+/* 指の 当たり判定の 下ばり。44px は「大人の 最低ライン」なので、
+   1年生には 足りない。ふだん 押す ボタンは 52px を 下限に する。 */
+.kkm-btn::before { min-width: 52px; min-height: 52px; }
+
+/* 「いま 押す ボタン」＝ 画面で いちばん 大きい 1つ。
+   まようところを なくすため、この 見た目は 1画面に 1つだけ 使うこと。
+   （押した ときの 動きは 下の「アニメーション」の 節にまとめてある） */
+.kkm-primary {
+  min-height: 68px;
+  font-size: 1.25rem;
+  border-radius: 14px;
+}
+/* 二番手の ボタン（えらぶ・もどる など）。押した ときの 沈みこみは 同じ。 */
+.kkm-solid {
+  min-height: 56px;
+  border-radius: 12px;
+}
+
+/* user-select は誤コピー防止のため UI 要素に限って無効化（テキスト読み上げや
+   コピー機能のために <body> 全体への適用はやめる）。 */
+button, canvas, [role="button"], .kkm-no-select {
+  -webkit-user-select: none;
+  user-select: none;
+}
+/* キーボード操作時の見やすいフォーカスリング（マウスでは控えめに） */
+:focus { outline: none; }
+:focus-visible {
+  outline: 3px solid var(--kkm-shu);
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+/* OS のモーション抑制設定を尊重 */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+/* スクロールバーをスマートに */
+::-webkit-scrollbar { width: 8px; height: 8px; }
+::-webkit-scrollbar-thumb { background: #c3bcae; border-radius: 4px; }
+::-webkit-scrollbar-thumb:hover { background: #9b9386; }
+/* range スライダー */
+
+/* =====================================================================
+   アニメーション
+
+   ねらい：おちついた見た目のまま、「おした」「せいかいした」の手ごたえは
+   はっきり返す。演出は 朱色の赤ペン（花丸・はんこ・下線）をモチーフに、
+   線が引かれていく動きで表現する。
+   ※ 動きを減らす設定（prefers-reduced-motion）は上でまとめて止めている。
+   ===================================================================== */
+
+/* --- あらわれる --- */
+@keyframes kkm-pop-in {
+  0%   { transform: scale(0.88); opacity: 0; }
+  60%  { transform: scale(1.02); opacity: 1; }
+  100% { transform: scale(1); opacity: 1; }
+}
+@keyframes kkm-rise-in {
+  0%   { transform: translateY(10px); opacity: 0; }
+  100% { transform: translateY(0); opacity: 1; }
+}
+@keyframes kkm-fade-in {
+  0% { opacity: 0; } 100% { opacity: 1; }
+}
+@keyframes kkm-sheet-up {
+  0%   { transform: translateY(100%); }
+  100% { transform: translateY(0); }
+}
+.kkm-pop-in  { animation: kkm-pop-in .32s cubic-bezier(.22,1.2,.36,1) both; }
+.kkm-rise-in { animation: kkm-rise-in .34s cubic-bezier(.22,1,.36,1) both; }
+.kkm-fade-in { animation: kkm-fade-in .25s ease-out both; }
+.kkm-sheet-up{ animation: kkm-sheet-up .3s cubic-bezier(.22,1,.36,1) both; }
+
+/* --- はんこ（印）を おす --- 段位・ステージアップの演出 --- */
+@keyframes kkm-stamp {
+  0%   { transform: scale(2.1) rotate(-14deg); opacity: 0; }
+  45%  { transform: scale(0.92) rotate(-4deg); opacity: 1; }
+  65%  { transform: scale(1.05) rotate(-6deg); }
+  100% { transform: scale(1) rotate(-5deg); opacity: 1; }
+}
+.kkm-stamp { animation: kkm-stamp .5s cubic-bezier(.3,1.4,.5,1) both; }
+
+/* --- 赤ペンで線を引く --- 見出しの下線・花丸・チェック --- */
+@keyframes kkm-draw {
+  0%   { stroke-dashoffset: var(--kkm-dash, 1000); }
+  100% { stroke-dashoffset: 0; }
+}
+.kkm-draw {
+  stroke-dasharray: var(--kkm-dash, 1000);
+  animation: kkm-draw var(--kkm-draw-dur, .7s) cubic-bezier(.5,.1,.3,1) both;
+  animation-delay: var(--kkm-draw-delay, 0s);
+}
+/* --- 赤ペンの しるしを ポンと おく --- 添削の 番号・印 ---
+   SVG の <g> に かけるので、transform-origin は しるしの まんなかを
+   その場で 指定すること（既定の 0,0 のままだと 左上から とんでくる）。 */
+@keyframes kkm-mark-pop {
+  0%   { transform: scale(0.2); opacity: 0; }
+  65%  { transform: scale(1.15); opacity: 1; }
+  100% { transform: scale(1); opacity: 1; }
+}
+.kkm-mark-pop { animation: kkm-mark-pop .34s cubic-bezier(.3,1.4,.5,1) both; }
+
+@keyframes kkm-underline {
+  0%   { transform: scaleX(0); }
+  100% { transform: scaleX(1); }
+}
+.kkm-underline { transform-origin: left center; animation: kkm-underline .45s cubic-bezier(.5,.1,.3,1) both; }
+
+/* --- ボタン：おした手ごたえ --- */
+.kkm-btn {
+  transition: transform .12s cubic-bezier(.3,1.4,.5,1),
+              box-shadow .12s ease-out,
+              background-color .18s ease-out,
+              border-color .18s ease-out,
+              color .18s ease-out;
+  will-change: transform;
+}
+.kkm-btn:active:not(:disabled) { transform: translateY(2px) scale(.975); }
+.kkm-btn:hover:not(:disabled)  { filter: brightness(1.03); }
+
+/* 大きい ボタンは「はんこの ような 厚み」を もたせ、押すと ほんとうに
+   沈む。指で さわった ことが 目にも 見えるので、押せたか どうかで
+   まよわない。
+   ※ この 2 つは かならず .kkm-btn:active の **あと** に 置くこと。
+      さきに 書くと 上の 一般ルールに 上書きされて 沈まなくなる
+      （どちらも 詳細度は おなじなので、うしろが 勝つ）。 */
+.kkm-primary,
+.kkm-solid {
+  transition: transform .12s cubic-bezier(.3,1.5,.5,1), box-shadow .12s ease-out,
+              background-color .18s ease-out, border-color .18s ease-out, color .18s ease-out;
+}
+.kkm-primary { box-shadow: 0 4px 0 0 var(--kkm-shadow-color, #93331e), 0 6px 14px rgba(46,42,37,.16); }
+.kkm-solid   { box-shadow: 0 3px 0 0 var(--kkm-shadow-color, #ded8cd); }
+.kkm-primary:active:not(:disabled) {
+  transform: translateY(4px);
+  box-shadow: 0 0 0 0 var(--kkm-shadow-color, #93331e), 0 2px 6px rgba(46,42,37,.14);
+}
+.kkm-solid:active:not(:disabled) {
+  transform: translateY(3px);
+  box-shadow: 0 0 0 0 var(--kkm-shadow-color, #ded8cd);
+}
+/* おした瞬間に 朱色の波紋がひろがる（墨がにじむイメージ） */
+.kkm-ripple { position: relative; overflow: hidden; }
+.kkm-ripple::after {
+  content: '';
+  position: absolute; left: 50%; top: 50%;
+  width: 12px; height: 12px; margin: -6px 0 0 -6px;
+  border-radius: 9999px;
+  background: currentColor;
+  opacity: 0;
+  transform: scale(1);
+  pointer-events: none;
+}
+@keyframes kkm-ripple-out {
+  0%   { opacity: .22; transform: scale(1); }
+  100% { opacity: 0;   transform: scale(24); }
+}
+.kkm-ripple:active:not(:disabled)::after { animation: kkm-ripple-out .5s ease-out; }
+
+/* --- ゆらぐ・ひかる（ひかえめに） --- */
+@keyframes kkm-float {
+  0%, 100% { transform: translateY(0); }
+  50%      { transform: translateY(-4px); }
+}
+@keyframes kkm-breathe {
+  0%, 100% { transform: scale(1); opacity: .9; }
+  50%      { transform: scale(1.06); opacity: 1; }
+}
+@keyframes kkm-sheen {
+  0%   { background-position: -180% 0; }
+  60%, 100% { background-position: 180% 0; }
+}
+@keyframes kkm-pulse-ring {
+  0%   { box-shadow: 0 0 0 0 rgba(179,67,40,0.35); }
+  70%  { box-shadow: 0 0 0 10px rgba(179,67,40,0); }
+  100% { box-shadow: 0 0 0 0 rgba(179,67,40,0); }
+}
+@keyframes kkm-shake {
+  0%, 100% { transform: translateX(0); }
+  20% { transform: translateX(-5px); }
+  40% { transform: translateX(5px); }
+  60% { transform: translateX(-3px); }
+  80% { transform: translateX(3px); }
+}
+/* マスコット（えんぴつせんせい）が しょんぼりしている ようす。
+   絵は 1 まいなので、かたむきと 色みだけで きもちを あらわす。 */
+.kkm-mascot-sad { transform: rotate(-5deg); filter: saturate(0.75) brightness(0.98); opacity: .9; }
+.kkm-float      { animation: kkm-float 3.6s ease-in-out infinite; }
+.kkm-breathe    { animation: kkm-breathe 2.4s ease-in-out infinite; }
+.kkm-pulse-ring { animation: kkm-pulse-ring 2s ease-out infinite; }
+.kkm-shake      { animation: kkm-shake .4s ease-in-out both; }
+
+/* 金いろの光沢（かんぺきになった もじ・ごほうび） */
+.kkm-sheen { position: relative; overflow: hidden; }
+.kkm-sheen::after {
+  content: '';
+  position: absolute; inset: 0;
+  background: linear-gradient(105deg, transparent 38%, rgba(255,255,255,0.7) 50%, transparent 62%);
+  background-size: 220% 100%;
+  animation: kkm-sheen 3.6s ease-in-out infinite;
+  pointer-events: none;
+}
+
+/* バッジ獲得トースト：明示的に 2 回バウンドして自然に止まる */
+@keyframes kkm-bounce-twice {
+  0%   { transform: translate(-50%, -120%); opacity: 0; }
+  18%  { transform: translate(-50%, 0); opacity: 1; }
+  32%  { transform: translate(-50%, -14px); }
+  46%  { transform: translate(-50%, 0); }
+  58%  { transform: translate(-50%, -6px); }
+  70%  { transform: translate(-50%, 0); }
+  100% { transform: translate(-50%, 0); opacity: 1; }
+}
+.kkm-badge-toast { animation: kkm-bounce-twice 1.3s cubic-bezier(.34,1.5,.64,1) both; will-change: transform; }
+
+/* カードを持ちあげる（ホバー・タップ） */
+.kkm-lift { transition: transform .18s cubic-bezier(.3,1.3,.5,1), box-shadow .18s ease-out; }
+.kkm-lift:hover  { transform: translateY(-2px); }
+.kkm-lift:active { transform: translateY(0) scale(.99); }
+
+/* =====================================================================
+   画面の きりかえ・正解の 演出【ここが 原本】
+
+   ゲームの 気もちよさは「押した → すぐ 何かが 起きる」の くり返しで できる。
+   ただし この アプリは 国語の 学習が 主役なので、モチーフは ぜんぶ
+   **先生の 赤ペン・はんこ・和紙**に そろえる。花や 星は 使わない。
+   ===================================================================== */
+
+/* --- 画面の きりかえ：紙を めくるように 出てくる ---
+
+   ⚠️ fill-mode は かならず `backwards` に すること（`both` に しない）。
+      `both` だと 動きが おわった あとも transform が のこる。transform の
+      ついた 要素は **position: fixed の 子の 基準（含みブロック）に なる**ので、
+      その中に ある モーダル・ボトムシート・紙吹雪が 画面いっぱいに ならず、
+      本文の わくの 中に とじこめられて 位置が ずれる。
+      （実際、この 動きを <main> に つけた とき もじ表の ボトムシートが
+        上に はみ出して とじる ボタンが 押せなくなった。）
+      `backwards` なら 始まる まえだけ 0% を あてて、おわれば transform は
+      none に もどるので、fixed は これまでどおり 画面を 基準に する。 */
+@keyframes kkm-view-in {
+  0%   { opacity: 0; transform: translateY(14px) scale(.985); }
+  100% { opacity: 1; transform: translateY(0) scale(1); }
+}
+.kkm-view-in { animation: kkm-view-in .32s cubic-bezier(.22,1,.36,1) backwards; }
+
+/* --- ならんで 出てくる（カードの 段だん見せ） ---
+   --kkm-i に 何ばんめかを 入れる。1年生が 目で 追える 速さ（60ms きざみ）。
+   fill-mode を `backwards` に する理由は 上と おなじ。 */
+@keyframes kkm-stagger-in {
+  0%   { opacity: 0; transform: translateY(16px); }
+  100% { opacity: 1; transform: translateY(0); }
+}
+.kkm-stagger {
+  animation: kkm-stagger-in .38s cubic-bezier(.22,1,.36,1) backwards;
+  animation-delay: calc(var(--kkm-i, 0) * 60ms);
+}
+
+/* --- 正解の 演出 ---
+   ① 朱色の 波紋が 1 回 ひろがる（墨が にじむ イメージ）
+   ② 花丸が 描かれる（.kkm-draw が 線を 引く）
+   ③ 画面ぜんたいが ほんのり 明るくなる
+   にぎやかにしすぎると つぎの もんだいに 目が もどらないので、
+   ぜんぶ 0.9 秒いないに おさめる。 */
+@keyframes kkm-ink-ring {
+  0%   { transform: scale(.2); opacity: .55; }
+  70%  { opacity: .18; }
+  100% { transform: scale(2.6); opacity: 0; }
+}
+.kkm-ink-ring {
+  animation: kkm-ink-ring .78s cubic-bezier(.2,.7,.3,1) both;
+  animation-delay: var(--kkm-delay, 0s);
+}
+@keyframes kkm-flash {
+  0%   { opacity: 0; }
+  25%  { opacity: .5; }
+  100% { opacity: 0; }
+}
+.kkm-flash { animation: kkm-flash .55s ease-out both; }
+
+/* 正解の 花丸が どんと 出る（はんこより 大きく、1 回だけ）。
+   さいごに そっと 消えるのが だいじ。出したまま だと 花丸が こたえを
+   かくしてしまい、「なにが 正しかったか」を 見そこねる。 */
+@keyframes kkm-hanamaru-in {
+  0%   { transform: scale(.3) rotate(-12deg); opacity: 0; }
+  25%  { transform: scale(1.12) rotate(3deg); opacity: 1; }
+  35%  { transform: scale(.97) rotate(-1deg); }
+  45%  { transform: scale(1) rotate(0deg); opacity: 1; }
+  72%  { transform: scale(1) rotate(0deg); opacity: 1; }
+  100% { transform: scale(1.25) rotate(0deg); opacity: 0; }
+}
+.kkm-hanamaru-in { animation: kkm-hanamaru-in 1.15s cubic-bezier(.3,1.4,.5,1) both; }
+
+/* 墨の しぶき（正解のとき 花丸から とびちる 小さな 点） */
+@keyframes kkm-speck {
+  0%   { transform: translate(0,0) scale(.4); opacity: 0; }
+  20%  { opacity: 1; }
+  100% { transform: translate(var(--kkm-dx,0), var(--kkm-dy,0)) scale(1); opacity: 0; }
+}
+.kkm-speck {
+  animation: kkm-speck .8s cubic-bezier(.2,.7,.3,1) both;
+  animation-delay: var(--kkm-delay, 0s);
+}
+
+/* --- まちがえた とき：やさしく 首を ふる（しかられている 感じに しない） --- */
+@keyframes kkm-wobble {
+  0%, 100% { transform: rotate(0deg); }
+  25% { transform: rotate(-2.2deg); }
+  75% { transform: rotate(2.2deg); }
+}
+.kkm-wobble { animation: kkm-wobble .42s ease-in-out both; }
+
+/* --- れんぞく せいかい（コンボ）の ふだ --- */
+@keyframes kkm-combo-in {
+  0%   { transform: scale(.4) translateY(8px); opacity: 0; }
+  50%  { transform: scale(1.18) translateY(0); opacity: 1; }
+  100% { transform: scale(1) translateY(0); opacity: 1; }
+}
+.kkm-combo-in { animation: kkm-combo-in .42s cubic-bezier(.3,1.6,.5,1) both; }
+
+/* --- したの メニュー：えらんだ ところが ぴょんと はねる --- */
+@keyframes kkm-nav-hop {
+  0%   { transform: translateY(0) scale(1); }
+  40%  { transform: translateY(-5px) scale(1.14); }
+  70%  { transform: translateY(1px) scale(.97); }
+  100% { transform: translateY(0) scale(1); }
+}
+.kkm-nav-hop { animation: kkm-nav-hop .38s cubic-bezier(.3,1.5,.5,1) both; }
+
+/* --- すすみぐあいの 帯が のびる --- */
+@keyframes kkm-bar-grow {
+  0% { transform: scaleX(0); }
+  100% { transform: scaleX(1); }
+}
+.kkm-bar-grow { transform-origin: left center; animation: kkm-bar-grow .7s cubic-bezier(.22,1,.36,1) both; }
+
+/* --- 「いま これを やる」を さししめす ゆび（そっと 上下する） --- */
+@keyframes kkm-nudge {
+  0%, 100% { transform: translateY(0); }
+  50%      { transform: translateY(4px); }
+}
+.kkm-nudge { animation: kkm-nudge 1.8s ease-in-out infinite; }
+
+/* --- ひらく・とじる（もっと みる） --- */
+@keyframes kkm-unfold {
+  0%   { opacity: 0; transform: translateY(-8px); }
+  100% { opacity: 1; transform: translateY(0); }
+}
+.kkm-unfold { animation: kkm-unfold .28s cubic-bezier(.22,1,.36,1) both; }
+
+/* =====================================================================
+   背景：国語の教科書の紙面
+   生成りの和紙に、原稿用紙のような ごくうすい マス目を敷く。
+   ===================================================================== */
+.kkm-app-bg {
+  background-color: var(--kkm-paper);
+  background-image:
+    linear-gradient(rgba(179,67,40,0.045) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(179,67,40,0.045) 1px, transparent 1px),
+    radial-gradient(circle at 50% 0%, rgba(179,67,40,0.05) 0%, transparent 60%);
+  background-size: 48px 48px, 48px 48px, 100% 320px;
+  background-attachment: fixed;
+}
+
+/* 朱色の見出し罫（セクションの左に立てる縦棒） */
+.kkm-heading-rule {
+  border-left: 4px solid var(--kkm-shu);
+  padding-left: 0.5rem;
+  line-height: 1.25;
+}
+/* 紙面のカード（白い用紙） */
+.kkm-sheet {
+  background: #fff;
+  border: 1px solid var(--kkm-rule);
+  box-shadow: 0 1px 2px rgba(46,42,37,0.05);
+}
+/* 背景のマス目より前面にアプリ本体を出す。
+   ここで position まで上書きすると、直下にいる紙吹雪キャンバスや
+   モーダル・トースト（position:fixed）まで巻きぞえで relative に
+   なってしまい、画面のなかに居座って レイアウトを押しつぶす。
+   （Tailwind の .fixed とセレクタの強さが同じなので、CSS の
+     読みこみ順しだいでどちらが勝つか変わる＝こわれやすい。）
+   そのため position を与えるのは 実際に並べる 3 つだけにする。 */
+/* ⚠️ `:not(.fixed)` を 外しては いけない。
+
+   この 1 行は Tailwind の `.z-[300]` と **おなじ 強さ**（クラス 1 つ）で、
+   しかも この ファイルは Tailwind の あとに つながる（tools/build.mjs）。
+   つまり あとがちで こちらが 勝ち、`z-[300]` と 書いた モーダルまで
+   z-index が 1 に なる。<main> は 2 なので、**モーダルが <main> の
+   うしろに かくれる**。
+
+   じっさいに、トロフィーの「ごほうびの はんこずかん」を ひらくと
+   うしろの 画面（とくべつの ユニット一覧など）が モーダルの 上に
+   かぶさって 出ていた。ならべる 3 つ（nav / main / footer）と 下タブは
+   position:relative なので、`position:fixed` の ものだけ よければ
+   ならびは これまでと まったく 同じ。 */
+.kkm-app-bg > *:not(.fixed) { z-index: 1; }
+.kkm-app-bg > nav,
+.kkm-app-bg > main,
+.kkm-app-bg > footer { position: relative; }
+
+/* ⚠️ <main> は 下タブより 前に 置くこと。
+
+   上の 1 行で <main> は「かさなりの ひとまとまり（stacking context）」に
+   なる。すると **その中の position:fixed も、そのまとまりの 中でしか
+   前に 出られない**。下タブ（.kkm-bottom-nav）は <main> の あとに ある
+   きょうだいで おなじ z-index なので、あとに 書いたほうが 勝ち、
+   <main> の 中の モーダルは z-[300] を つけても 下タブに かくれる。
+
+   じっさいに、もじ表の ボトムシートの 下の ほうと、「ことばを つくる」
+   の「ずかんに ついか」ボタンが 下タブの うしろに 入って 押せなかった。
+   （420×860 の スマホの 大きさで さいげんした。）
+
+   <main> と 下タブは ばしょが かさならない（<main> は overflow:hidden）ので、
+   ここを 前に 出しても 見た目は かわらない。かわるのは
+   「<main> の 中の モーダルが 画面ぜんたいを おおえるか」だけ。 */
+/* `:not(.fixed)` は 上の 1 行と そろえる こと。
+   そろえないと 上の 行（クラス 2 つぶんの 強さ）に 負けて、
+   <main> まで z-index:1 に なり、下タブと 同じ たかさに なる
+   （あとに 書いてある 下タブが 勝って、また かくれる）。 */
+.kkm-app-bg > main:not(.fixed) { z-index: 2; }
+
+/* 紙吹雪は必ず画面ぜんたいに固定（id 指定なので順序に左右されない） */
+#confettiCanvas { position: fixed; inset: 0; z-index: 400; }
+
+/* =====================================================================
+   端末非依存レイアウト：あらゆる解像度で「かきじゅん」ボタンまで必ず表示する
+   ===================================================================== */
+
+/* ルートは実描画領域(dvh)に正確にフィット（アドレスバー込み）。
+   100vh だと モバイルの アドレスバーの ぶんだけ はみ出す。
+   Tailwind の .h-screen に勝つよう !important。 */
+.kkm-app-root {
+  height: 100dvh !important;
+  /* ノッチ／ホームインジケータ（iPhone 等）を避ける安全余白。
+     PWA スタンドアロン起動時に UI が隠れないようにする。 */
+  padding-top: env(safe-area-inset-top, 0px);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+  padding-left: env(safe-area-inset-left, 0px);
+  padding-right: env(safe-area-inset-right, 0px);
+  box-sizing: border-box;
+}
+
+/* キャンバス用：正方形だがコンテナの幅・高さどちらにも絶対にはみ出さない。
+   container queries で min(横幅, 縦幅) に揃える。 */
+.kkm-square-fit-container {
+  container-type: size;
+}
+.kkm-square-fit {
+  width: min(100cqw, 100cqh);
+  height: min(100cqw, 100cqh);
+}
+/* container queries 非対応ブラウザ向けフォールバック */
+@supports not (container-type: size) {
+  .kkm-square-fit {
+    width: 100%;
+    height: 100%;
+    max-width: 100%;
+    max-height: 100%;
+    aspect-ratio: 1 / 1;
+  }
+}
+
+/* ── 高さ ≤ 820px（タブレット横置きや低解像度ノートPC）── */
+@media (max-height: 820px) {
+  .kkm-app-root > nav { padding-top: 0.25rem !important; padding-bottom: 0.25rem !important; }
+  .kkm-app-root > footer { padding-top: 0 !important; padding-bottom: 0 !important; line-height: 1.2 !important; }
+  /* メイン領域とプラクティスボードの内側余白を圧縮 */
+  .kkm-app-root main > .kkm-main-pad { padding: 0.375rem !important; gap: 0.375rem !important; }
+  .kkm-practice-board { padding: 0.5rem !important; }
+  .kkm-practice-board .kkm-board-header { margin-bottom: 0.25rem !important; }
+  /* 見出しは 1 行に たたんであるので、まるだけ 小さくして つめる
+     （文字そのものは 小さくしない。読めなくなっては 意味がない） */
+  .kkm-stepper-row li { width: 28px !important; height: 28px !important; }
+  /* ボタン群は必ず見える：マージンと内側パディングを縮小。
+     文字は 16px までしか 下げない（13px まで 落とすと、せまい画面の
+     子ほど 読めない ボタンを 押すことに なる）。
+
+     ⚠️ .kkm-primary / .kkm-solid / min-h-[…] は **たかさを 直に きめている**
+        ので、padding だけ つめても ちぢまない。かならず min-height も
+        いっしょに 上書きすること。ここを 忘れると、画面の たかさが
+        足りない 端末で かきとりの マスだけが つぶれる。
+        （当たり判定は .kkm-btn::before が 52px を 確保するので、
+          見た目を つめても 指で 押せる 大きさは のこる。） */
+  .kkm-practice-buttons { margin-top: 0.375rem !important; gap: 0.375rem !important; }
+  .kkm-practice-buttons > button {
+    padding-top: 0.375rem !important; padding-bottom: 0.375rem !important;
+    min-height: 48px !important; font-size: 1rem !important;
+  }
+  .kkm-practice-board > button.kkm-cta-btn {
+    padding-top: 0.375rem !important; padding-bottom: 0.375rem !important;
+    margin-top: 0.25rem !important; min-height: 54px !important; font-size: 1.0625rem !important;
+  }
+}
+
+/* ── 高さ ≤ 700px ── */
+@media (max-height: 700px) {
+  .kkm-daily-wrap { display: none !important; }
+  .kkm-progress-row { display: none !important; }
+  .kkm-practice-board { padding: 0.375rem !important; }
+  .kkm-app-root > nav h1 { font-size: 1rem !important; }
+  /* ヘッダー・下タブ・ボタンを もう ひとまわり つめて、
+     けずった ぶんは ぜんぶ かきとりの マスに まわす。 */
+  .kkm-app-root > nav .kkm-btn { height: 44px !important; min-height: 44px !important; width: 44px; min-width: 44px; }
+  .kkm-bottom-nav button { min-height: 48px !important; }
+  .kkm-practice-buttons > button { min-height: 44px !important; }
+  .kkm-practice-board > button.kkm-cta-btn { min-height: 48px !important; }
+  .kkm-practice-board .kkm-board-header { margin-bottom: 0.125rem !important; }
+}
+
+/* ── 高さ ≤ 580px（小型 Chromebook、横置き低解像度タブレット）── */
+@media (max-height: 580px) {
+  /* ここまで せまいと 見出しの まるも おしい。消すのは すすみぐあい
+     （ステップの まる）だけにして、「いま なにを するか」の ひとことは のこす。 */
+  .kkm-stepper-row { display: none !important; }
+  .kkm-app-root > footer { display: none !important; }
+  .kkm-app-root main > .kkm-main-pad { padding: 0.25rem !important; gap: 0.25rem !important; }
+  .kkm-bottom-nav button { min-height: 42px !important; }
+  .kkm-bottom-nav svg { width: 20px !important; height: 20px !important; }
+  /* 「もじを えらぶ」バーも つめる（マスの ほうが 大事） */
+  .kkm-main-pad > .shrink-0 > .kkm-solid { min-height: 44px !important; }
+  .kkm-main-pad > .shrink-0 > .w-14 { width: 44px !important; height: 44px !important; }
+  /* たすけての 3 ボタンは、たかさが おしいので よこ 1 列に もどす */
+  .kkm-practice-buttons > button { flex-direction: row !important; }
+  /* 見出しの 1 行も つめる（消しはしない。なにを するかが わからなくなる） */
+  .kkm-board-header { margin-bottom: 0.125rem !important; }
+  .kkm-board-header img { width: 24px !important; height: 24px !important; }
+  .kkm-board-header span { font-size: 1rem !important; }
+  .kkm-practice-board > button.kkm-cta-btn { min-height: 44px !important; }
+}
+
+/* ── たかさ ≤ 580px で よこ幅も せまい（＝小さなスマホ）とき ──
+   たすけての 3 ボタンは 絵だけに する。ならびも 色も 場所も かえないので
+   どれが どれかは わかるし、よみあげ用の 名まえ（aria-label）は のこる。 */
+@media (max-height: 580px) and (max-width: 639px) {
+  .kkm-practice-buttons > button { font-size: 0 !important; gap: 0 !important; }
+  .kkm-practice-buttons > button svg { width: 26px !important; height: 26px !important; }
+}
+
+/* ⚠️ 「よこ置きの ときは 下タブを やめて 上のタブに する」は やらないこと。
+   たかさは 48px かせげるが、上のタブは 1024px 以上の よこ幅を あてこんだ
+   ならびなので、800px では アプリ名・タブ・右のボタンが かさなって 読めなくなる。
+   （実際に 800×480 で かさなった。）かせげるのは 10px たらずで、
+   わりに 合わない。下タブは どの たかさでも 下タブの ままにする。 */
+
+/* ── 究極の安全網：それでも収まらない極小画面では縦スクロール許可 ── */
+@media (max-height: 460px) {
+  .kkm-app-root {
+    height: auto !important;
+    min-height: 100dvh;
+    overflow-y: auto !important;
+  }
+  .kkm-app-root > main { overflow: visible !important; }
+  .kkm-app-root .kkm-main-pad { overflow: visible !important; }
+  .kkm-square-fit { width: min(60dvh, 90vw); height: min(60dvh, 90vw); }
+}
+
+/* =====================================================================
+   「あたらしい ばんが あります」の おしらせ（js/boot.js が つくる）
+
+   おす まで 切りかわらない。書きかけの 字が 消えると こまるため。
+   ===================================================================== */
+.kkm-update-toast {
+  position: fixed;
+  left: 50%;
+  transform: translateX(-50%);
+  /* ホームバーの ぶんを 足して、iPhone で 下に かくれないようにする */
+  bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+  z-index: 500;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  max-width: min(92vw, 30rem);
+  padding: 10px 14px;
+  border-radius: 10px;
+  border: 1px solid #93331e;
+  background: #fff;
+  box-shadow: 0 4px 16px rgba(46, 42, 37, .18);
+  font-size: 0.9375rem;
+}
+.kkm-update-toast__msg   { color: #443f38; font-weight: 600; }  /* 白地で 9.1:1 */
+.kkm-update-toast__btn {
+  padding: 8px 14px;
+  border-radius: 8px;
+  border: 1px solid #93331e;
+  background: #b34328;        /* 白ぬき文字で 5.3:1 */
+  color: #fff;
+  font-weight: 600;
+  cursor: pointer;
+}
+.kkm-update-toast__btn:disabled { opacity: .6; cursor: default; }
+.kkm-update-toast__later {
+  padding: 8px 10px;
+  border-radius: 8px;
+  border: 1px solid #c3bcae;
+  background: #fff;
+  color: #5c554c;             /* 白地で 7.0:1 */
+  font-weight: 600;
+  cursor: pointer;
+}
+
+/* =====================================================================
+   印刷
+
+   このアプリに 印刷して 配るための 画面は 無い。それでも 先生が
+   Ctrl+P を 押すことは あるので、画面に 貼りついている ボタンや
+   おしらせが 紙に 出てしまわないように しておく。
+   ===================================================================== */
+@media print {
+  @page { size: A4 portrait; margin: 10mm; }
+  body {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+    background: #fff;
+  }
+  .no-print,
+  .kkm-update-toast,
+  #confettiCanvas { display: none !important; }
+  .kkm-app-root { height: auto !important; overflow: visible !important; }
+  a[href]::after { content: ""; }   /* URL を 併記しない */
+}
